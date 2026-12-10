@@ -1,0 +1,19 @@
+{
+  "name": "rig3D",
+  "url": "https://github.com/rigkid/rig3D.git",
+  "ref": "main",
+  "version": "0.1.0",
+  "author": "Rigkid",
+  "license": "MIT Rigkid Contributors",
+  "description": "Portable 3D scene .rig codecs (mesh, spline3d, NURBS surface, camera, light, material, environment). GL-free; depends on rigComponent data only.",
+  "dependencies": [
+    {
+      "name": "rigComponent",
+      "url": "https://github.com/rigkid/rigComponent.git",
+      "ref": "main"
+    }
+  ],
+  "include_paths": [
+    "src"
+  ]
+}
