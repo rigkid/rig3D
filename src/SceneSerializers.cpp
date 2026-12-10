@@ -395,6 +395,16 @@ bool deserializeLightShading(entt::registry& reg, entt::entity e, const ordered_
 	return true;
 }
 
+/// HDRI asset document ids staged by deserialize until every entity exists.
+/// Lives on the registry context so two documents never share it.
+struct PendingEnvironmentHdri {
+	std::unordered_map<entt::entity, std::string> byEntity;
+};
+
+PendingEnvironmentHdri& pendingEnvironmentHdri(entt::registry& reg) {
+	return reg.ctx().emplace<PendingEnvironmentHdri>();
+}
+
 bool serializeEnvironment(entt::registry& reg, entt::entity e, ordered_json& j) {
 	if (!reg.all_of<ecs::CRenderEnvironment>(e)) {
 		return false;
@@ -414,7 +424,11 @@ bool serializeEnvironment(entt::registry& reg, entt::entity e, ordered_json& j) 
 bool deserializeEnvironment(entt::registry& reg, entt::entity e, const ordered_json& j) {
 	ecs::CRenderEnvironment env;
 	if (j.contains("hdri") && j["hdri"].is_string()) {
-		env.hdri = entityIdFromString(j["hdri"].get<std::string>());
+		const auto id = j["hdri"].get<std::string>();
+		env.hdri = entityIdFromString(id);
+		if (env.hdri == entt::null && !id.empty()) {
+			pendingEnvironmentHdri(reg).byEntity[e] = id;
+		}
 	}
 	env.intensity = j.value("intensity", 1.f);
 	reg.emplace_or_replace<ecs::CRenderEnvironment>(e, env);
@@ -430,6 +444,25 @@ void remapEnvironment(entt::registry& reg, const EntityIdMap& idMap) {
 		const auto it = idMap.find(static_cast<std::uint32_t>(env.hdri));
 		env.hdri = (it != idMap.end()) ? it->second : entt::null;
 	}
+}
+
+void resolveEnvironment(entt::registry& reg,
+						const std::unordered_map<std::string, entt::entity>& entityByDocumentId) {
+	auto& pending = pendingEnvironmentHdri(reg).byEntity;
+	for (auto it = pending.begin(); it != pending.end();) {
+		if (!reg.valid(it->first) || !reg.all_of<ecs::CRenderEnvironment>(it->first)) {
+			it = pending.erase(it);
+			continue;
+		}
+		const auto found = entityByDocumentId.find(it->second);
+		reg.get<ecs::CRenderEnvironment>(it->first).hdri =
+			(found != entityByDocumentId.end()) ? found->second : entt::null;
+		it = pending.erase(it);
+	}
+}
+
+void clearPendingEnvironment(entt::registry& reg) {
+	pendingEnvironmentHdri(reg).byEntity.clear();
 }
 
 /// Albedo map document ids staged by deserialize until every entity exists.
@@ -544,9 +577,9 @@ void registerSceneSerializers(project::ComponentSerializerRegistry& registry) {
 										serializeRenderMaterial, deserializeRenderMaterial,
 										remapRenderMaterial, {}, resolveRenderMaterial,
 										clearPendingRenderMaterial);
-	addSerializer<ecs::CRenderEnvironment>(registry, "RenderEnvironment", "rig.render.environment",
-										   serializeEnvironment, deserializeEnvironment,
-										   remapEnvironment);
+	addSerializer<ecs::CRenderEnvironment>(
+		registry, "RenderEnvironment", "rig.render.environment", serializeEnvironment,
+		deserializeEnvironment, remapEnvironment, {}, resolveEnvironment, clearPendingEnvironment);
 }
 
 } // namespace scene

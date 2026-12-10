@@ -14,8 +14,8 @@
 | `CRenderMaterial` | `rig.render.material` |
 | `CRenderEnvironment` | `rig.render.environment` |
 
-It does not register the components (that is rigComponent) and does not draw (that is rigRender3D).
-Add it to an app `app.json` when the app saves or loads 3D scenes:
+It does not register the components (that is **rigComponent**) and does not draw (that is **rigRender3D**).
+Apps that present or edit 3D must list it in `app.json` and `registerPack` it (CMake may nest-fetch via **rigRender3D** / **rigMeshEdit** / **rigManifold**; runtime registration is still required):
 
 ```json
 {
@@ -23,6 +23,11 @@ Add it to an app `app.json` when the app saves or loads 3D scenes:
   "url": "https://github.com/rigkid/rig3D.git",
   "ref": "main"
 }
+```
+
+```cpp
+packs->registerPack<rigkit::rig3D>();
+packs->registerPack<rigkit::rigRender3D>();
 ```
 
 ## Style
